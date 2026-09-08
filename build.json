@@ -1,0 +1,15 @@
+{
+  "name": "Studio Cinema Control by HIOP",
+  "build": "company-standard-rc5",
+  "date": "2026-09-08",
+  "track": "ClickHouse — Production Telemetry",
+  "google_runtime": "Google Agent Development Kit + Gemini",
+  "partner_runtime": "official mcp-clickhouse",
+  "authority_delta": 0,
+  "ibm_quantum_execution_enabled": false,
+  "production_certified": false,
+  "ui_baseline": "index.before-layout-repair.html",
+  "ui_frozen_file": "index.FROZEN-BASELINE-2026-09-08.html",
+  "local_verified_trace": "947a96bbb2e24755a37e69c28df3c576",
+  "status": "UI frozen from pre-layout-repair baseline; local Gemini+HIOP+ClickHouse+Fossil path verified. Not public-deploy certified."
+}

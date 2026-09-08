@@ -1,0 +1,12 @@
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+runtime/
+*.pyc
+*.mp4
+demo-capture/
+.playwright-mcp/

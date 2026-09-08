@@ -1,0 +1,4 @@
+Accepted IBM QP0 RC4 ZIP: HIOP-IBM-QUANTUM-QP0-RC4-2026-08-20.zip
+SHA-256: b95583eeabb59da7d4dd3287722105855ee59a630d1a955f967afbac7205ee54
+Mode: local simulator only. ibm_called=false. physical=false. production_certified=false.
+Do not use IBM RC2.

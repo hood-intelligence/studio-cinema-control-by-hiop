@@ -1,0 +1,472 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Cinema Control by HIOP â€” Autonomous AI Production</title>
+<style>
+:root{
+  --ink:#eaf7ff; --muted:#87a1b1; --line:rgba(103,197,240,.28);
+  --panel:rgba(5,13,20,.90); --panel2:rgba(3,9,14,.96);
+  --cyan:#43d6ff; --green:#42ffc0; --amber:#ffbd54; --red:#ff5f70;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#020508;color:var(--ink);font-family:Inter,Segoe UI,Arial,sans-serif;overflow-x:hidden}
+body{min-height:160vh}
+.stage{
+  position:relative;
+  width:100%;
+  aspect-ratio:16/9;
+  min-height:720px;
+  background:#020508 url("./assets/cinematic-stage.png") center center/cover no-repeat;
+  overflow:hidden;
+}
+.stage:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,.03),rgba(0,0,0,.02) 65%,rgba(0,0,0,.24));
+}
+.command{
+  position:absolute; z-index:8;
+  top:17.2%; right:1.4%; bottom:2.8%;
+  width:23.4%;
+  min-width:330px;
+  max-height:none;
+  overflow-y:auto;
+  overflow-x:hidden;
+  scrollbar-gutter:stable;
+  padding:16px 16px 18px;
+  background:linear-gradient(180deg,rgba(5,14,22,.96),rgba(2,8,13,.97));
+  border:1px solid rgba(90,190,235,.38);
+  border-radius:8px;
+  box-shadow:0 25px 70px rgba(0,0,0,.55);
+  backdrop-filter:blur(12px);
+}
+.command h2{font-size:13px;letter-spacing:.20em;margin:0 0 14px;color:#d9f5ff}
+label{display:block;color:#7892a3;font-size:10px;margin:8px 0 5px}
+input,textarea,select{
+  width:100%;background:#061019;border:1px solid rgba(106,190,229,.25);color:#e7f8ff;
+  border-radius:5px;padding:10px;font:600 11px/1.35 Inter,Segoe UI,Arial
+}
+textarea{height:78px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.run{
+  width:100%;margin-top:14px;padding:13px 12px;border:0;border-radius:4px;
+  background:linear-gradient(90deg,#11aef6,#38d1ff);color:#00131d;font-weight:900;font-size:10px;letter-spacing:.12em;cursor:pointer
+}
+.run.approval{background:linear-gradient(90deg,#ffae45,#ffd27b)}
+.result{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:8px}
+.rline{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:#8aa1b0}
+.rline b{color:#eafaff}.rline .good{color:var(--green)}.rline .warn{color:var(--amber)}
+
+
+
+
+
+
+
+
+
+
+.evidence{
+  width:min(1180px,calc(100% - 40px));margin:34px auto 80px;padding:24px;
+  border:1px solid rgba(103,197,240,.18);background:#071019;border-radius:10px
+}
+.evidence h2{font-size:12px;letter-spacing:.18em;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:14px}
+.card{background:#050c12;border:1px solid rgba(103,197,240,.13);padding:16px;min-height:155px}
+.card .k{font-size:9px;letter-spacing:.15em;color:#7792a3}
+.card .v{font-size:20px;font-weight:800;margin:10px 0}
+.trace{font:10px/1.6 ui-monospace,Consolas;color:#90a9b8}
+.trace strong{color:#eaffff}
+@media(max-width:1100px){
+  .command{right:1%;width:31%;min-width:310px;top:17.2%;bottom:3.6%;max-height:none}
+}
+@media(max-width:820px){
+  body{min-height:auto}.stage{aspect-ratio:auto;min-height:920px;background-position:42% center}
+  .command{position:absolute;left:12px;right:12px;top:auto;bottom:20px;width:auto;max-height:48%}
+  .footerline{display:none}
+  .grid{grid-template-columns:1fr}
+}
+
+.liveFilmState{
+  position:absolute;z-index:9;left:19.1%;top:15.5%;width:43.5%;
+  display:grid;grid-template-columns:1.25fr .7fr 1.15fr;gap:14px;pointer-events:none
+}
+.liveChip{
+  min-height:38px;display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(100,198,240,.35);border-radius:5px;
+  background:rgba(3,9,14,.94);backdrop-filter:blur(12px);
+  font:800 10px/1 ui-monospace,Consolas;letter-spacing:.12em;color:#e8f8ff;
+  box-shadow:0 8px 24px rgba(0,0,0,.25)
+}
+.liveChip.rec{color:#ff9fab;border-color:rgba(255,92,110,.45)}
+.liveRecDot{width:8px;height:8px;border-radius:50%;background:#ff5063;box-shadow:0 0 14px #ff5063;margin-right:8px;animation:liveBlink 1s steps(1,end) infinite}
+@keyframes liveBlink{50%{opacity:.2}}
+.governor{
+  position:absolute;z-index:9;left:1.35%;top:15.2%;width:17.2%;
+  background:rgba(2,8,13,.94);border:1px solid rgba(86,197,240,.22);
+  border-radius:7px;padding:13px 13px 10px;backdrop-filter:blur(12px);
+  box-shadow:0 12px 32px rgba(0,0,0,.30)
+}
+.governor h3{margin:0 0 10px;font-size:10px;letter-spacing:.20em;color:#dff7ff}
+.govStep{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid rgba(100,190,230,.10)}
+.govStep:first-of-type{border-top:0}
+.govDot{width:7px;height:7px;border-radius:50%;background:#31424d}
+.govStep.active .govDot{background:#4ddfff;box-shadow:0 0 12px #4ddfff}
+.govStep.done .govDot{background:#42ffc0;box-shadow:0 0 12px #42ffc0}
+.govStep.warn .govDot{background:#ffbd54;box-shadow:0 0 12px #ffbd54}
+.govStep b{font:800 9px/1 ui-monospace,Consolas;color:#e8f8ff;letter-spacing:.08em}
+.govStep span{font:700 8px/1 ui-monospace,Consolas;color:#718b9b;letter-spacing:.06em}
+.govSummary{margin-top:9px;padding-top:9px;border-top:1px solid rgba(100,190,230,.14);display:flex;justify-content:space-between;gap:8px;
+  font:800 8px/1 ui-monospace,Consolas;letter-spacing:.08em;color:#7995a6}
+.govSummary strong{color:#42ffc0}
+.autonomyBar{
+  position:absolute;z-index:9;left:34%;bottom:7.0%;width:31%;
+  display:flex;justify-content:center;gap:10px;pointer-events:none
+}
+.autoPill{
+  background:rgba(2,8,13,.91);border:1px solid rgba(92,194,238,.24);border-radius:999px;
+  padding:8px 11px;font:800 8px/1 ui-monospace,Consolas;letter-spacing:.09em;color:#91adbd
+}
+.autoPill strong{color:#eafaff}
+@media(max-width:1100px){
+  .liveFilmState{left:18%;width:47%}.governor{width:16.5%}
+}
+@media(max-width:820px){
+  .liveFilmState{left:12px;right:12px;top:18px;width:auto;grid-template-columns:1fr 1fr}
+  .liveFilmState .liveChip:last-child{grid-column:1/-1}
+  .governor{left:12px;top:140px;width:55%;max-width:360px}
+  .autonomyBar{display:none}
+}
+
+
+.hudMask{position:absolute;z-index:6;background:rgba(1,6,10,.955);pointer-events:none}
+.hudMask.feed{left:.8%;top:12.6%;width:18.4%;height:32.5%;border-radius:6px}
+.hudMask.topstate{left:18.3%;top:14.3%;width:45.7%;height:6.6%;border-radius:6px}
+
+.monitorTake{
+  position:absolute;z-index:9;left:52.5%;top:61.4%;
+  min-width:116px;text-align:center;padding:6px 9px;border-radius:4px;
+  background:rgba(2,8,13,.90);border:1px solid rgba(120,205,240,.22);
+  font:800 10px/1 ui-monospace,Consolas;letter-spacing:.08em;color:#eafaff;
+  pointer-events:none
+}
+@media(max-width:820px){.hudMask,.monitorTake{display:none}}
+
+
+.runtimeStatus{
+  position:absolute;z-index:10;right:25.5%;top:2.3%;
+  display:flex;gap:7px;pointer-events:none
+}
+.runtimePill{
+  padding:8px 10px;border-radius:999px;border:1px solid rgba(92,194,238,.25);
+  background:rgba(2,8,13,.90);backdrop-filter:blur(10px);
+  font:800 8px/1 ui-monospace,Consolas;letter-spacing:.09em;color:#8ea9b9
+}
+.runtimePill strong{color:#42ffc0}
+.validation{
+  margin-top:8px;padding:8px 9px;border-radius:4px;border:1px solid rgba(255,189,84,.32);
+  background:rgba(50,28,4,.42);color:#ffd58b;font-size:10px;line-height:1.35;display:none
+}
+.validation.show{display:block}
+.secondaryRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.secondary{
+  padding:10px;border-radius:4px;border:1px solid rgba(96,190,232,.25);
+  background:#07121a;color:#cbeeff;font:800 9px/1 ui-monospace,Consolas;letter-spacing:.08em;cursor:pointer
+}
+.secondary:hover{border-color:rgba(96,210,255,.55)}
+.command.busy input,.command.busy textarea,.command.busy select{opacity:.72}
+.command.busy .run{cursor:pointer}
+.stateTag{
+  display:inline-block;padding:4px 7px;border-radius:999px;
+  border:1px solid rgba(96,190,232,.20);font-size:8px;letter-spacing:.08em
+}
+@media(max-width:1100px){.runtimeStatus{right:33%}}
+@media(max-width:820px){.runtimeStatus{display:none}}
+
+.brandMask{
+  position:absolute;z-index:7;left:.7%;top:1.1%;width:38.5%;height:12.4%;
+  background:linear-gradient(90deg,rgba(1,6,10,.99) 0%,rgba(1,6,10,.985) 78%,rgba(1,6,10,0) 100%);
+  pointer-events:none
+}
+.brandBlock{
+  position:absolute;z-index:11;left:1.55%;top:2.0%;width:37%;pointer-events:none
+}
+.brandKicker{font:800 10px/1 ui-monospace,Consolas;letter-spacing:.34em;color:#43d6ff;margin-bottom:12px}
+.brandTitle{font:900 26px/1.02 Inter,Segoe UI,Arial,sans-serif;letter-spacing:-.025em;color:#f1f8fc;white-space:nowrap}
+.brandSubtitle{margin-top:9px;font:500 13px/1.2 Inter,Segoe UI,Arial,sans-serif;color:#87a1b1}
+@media(max-width:1100px){.brandTitle{font-size:22px}.brandSubtitle{font-size:11px}.brandBlock{width:42%}.brandMask{width:44%}}
+@media(max-width:820px){.brandMask{width:100%;height:13.5%}.brandBlock{left:14px;top:12px;width:calc(100% - 28px)}.brandKicker{font-size:8px}.brandTitle{font-size:20px}.brandSubtitle{font-size:10px}}
+
+</style>
+</head>
+<body>
+<section class="stage" aria-label="Autonomous film production stage">
+  <div class="brandMask" aria-hidden="true"></div>
+  <header class="brandBlock" aria-label="Studio Cinema Control by HIOP">
+    <div class="brandKicker">HOOD INTELLIGENCE // AGENTIC CINEMA</div>
+    <div class="brandTitle">STUDIO CINEMA CONTROL <span style="font-weight:600;color:#9db2bf">BY HIOP</span></div>
+    <div class="brandSubtitle">Governed production control for autonomous AI agents</div>
+  </header>
+
+  <div class="runtimeStatus" aria-hidden="true">
+    <div class="runtimePill">API <strong id="apiStatus">CHECKING</strong></div>
+    <div class="runtimePill">GOVERNOR <strong>ENFORCING</strong></div>
+    <div class="runtimePill">MCP <strong id="mcpStatus">CHECKING</strong></div>
+  </div>
+
+  <div class="hudMask feed" aria-hidden="true"></div>
+  <div class="hudMask topstate" aria-hidden="true"></div>
+
+  <div class="liveFilmState" aria-live="polite">
+    <div class="liveChip rec"><span class="liveRecDot"></span><span id="recText">REC // AUTONOMOUS TAKE 04</span></div>
+    <div class="liveChip" id="timecode">TC 00:00:00:00</div>
+    <div class="liveChip" id="directorState">AI CAMERA DIRECTOR // ACTIVE</div>
+  </div>
+
+  <section class="governor" aria-label="HIOP governor live state">
+    <h3>HIOP GOVERNOR // LIVE</h3>
+    <div class="govStep active" id="govNarwhal"><i class="govDot"></i><b>NARWHAL</b><span>IDENTITY</span></div>
+    <div class="govStep" id="govMeerkat"><i class="govDot"></i><b>MEERKAT</b><span>VERIFY</span></div>
+    <div class="govStep" id="govCrushia"><i class="govDot"></i><b>CRUSHIA</b><span>PERMISSION</span></div>
+    <div class="govStep" id="govApproval"><i class="govDot"></i><b>HUMAN FACT</b><span>APPROVAL</span></div>
+    <div class="govStep" id="govFossil"><i class="govDot"></i><b>FOSSIL</b><span>EVIDENCE</span></div>
+    <div class="govSummary"><span>PERMISSION Î”</span><strong>0</strong></div>
+  </section>
+
+  <div class="autonomyBar" aria-hidden="true">
+    <div class="autoPill"><strong>CAM A</strong> // AUTONOMOUS TRACKING</div>
+    <div class="autoPill"><strong>TAKE</strong> // LIVE</div>
+    <div class="autoPill"><strong>GOVERNOR</strong> // ENFORCING</div>
+  </div>
+  <div class="monitorTake" id="monitorTake">TAKE 04 // LIVE</div>
+
+
+
+  <aside class="command" aria-label="Direct the agent">
+    <h2>DIRECT THE AGENT</h2>
+    <label for="partner">Partner track</label>
+    <select id="partner"><option>ClickHouse â€” Production Telemetry</option><option disabled>IBM Quantum â€” Governed Capability (execution disabled)</option></select>
+
+    <label for="prod">Production</label>
+    <input id="prod" value="Launch Trailer â€” ORBITAL ALPHA">
+
+    <label for="instruction">Instruction</label>
+    <textarea id="instruction">Plan a 30-second launch trailer, identify required media assets, build the production sequence, and prepare a governed release decision.</textarea>
+
+    <label for="effect">Requested effect</label>
+    <input id="effect" value="Publish trailer">
+
+    <div class="row">
+      <div><label for="risk">Risk</label><select id="risk"><option>high</option><option>medium</option><option>low</option></select></div>
+      <div><label for="budget">Budget</label><input id="budget" value="7500"></div>
+    </div>
+
+    
+    <div class="validation" id="validation" role="alert"></div>
+    <button class="run" id="run">RUN STUDIO PRODUCTION</button>
+    <div class="secondaryRow">
+      <button class="secondary" id="resetRun" type="button">RESET RUN</button>
+      <button class="secondary" id="newTake" type="button">NEW TAKE</button>
+    </div>
+
+
+    <div class="result" aria-live="polite">
+      <div class="rline"><span>Actor</span><b id="actorModel">Gemini / Google ADK</b></div>
+      <div class="rline"><span>Decision</span><b id="decision"><span class="stateTag">READY</span></b></div>
+      <div class="rline"><span>Dispatch</span><b id="dispatch">NOT STARTED</b></div>
+      <div class="rline"><span>Permission Î”</span><b class="good">0</b></div>
+      <div class="rline"><span>Evidence</span><b id="receipt">NO RECEIPT</b></div>
+      <div class="rline"><span>Trace</span><b id="traceId">NOT STARTED</b></div>
+    </div>
+  </aside>
+</section>
+
+<section class="evidence">
+  <h2>EVIDENCE DECK // POST-EFFECT RECONSTRUCTION</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="k">FOSSIL // VERIFIABLE RECEIPT</div>
+      <div class="v" id="receiptTitle">Awaiting governed effect</div>
+      <div class="trace" id="traceFlow"><strong>REQUEST</strong> â†’ identity â†’ verification â†’ permission check â†’ approval fact â†’ fresh permission check â†’ execution â†’ evidence</div>
+    </div>
+    <div class="card">
+      <div class="k">STUDIO GOVERNANCE</div>
+      <div class="v">Permission Î” <span style="color:#42ffc0">0</span></div>
+      <div class="trace">Learning more does not give the agent more permission.</div>
+    </div>
+    <div class="card">
+      <div class="k">PARTNER TELEMETRY</div>
+      <div class="v">ClickHouse</div>
+      <div class="trace">Production telemetry records the governed production lifecycle.</div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+  const $=(id)=>document.getElementById(id);
+  const run=$('run'), resetRun=$('resetRun'), newTake=$('newTake');
+  const decision=$('decision'), dispatch=$('dispatch'), receipt=$('receipt'), traceId=$('traceId');
+  const receiptTitle=$('receiptTitle'), traceFlow=$('traceFlow'), timecode=$('timecode');
+  const directorState=$('directorState'), recText=$('recText'), monitorTake=$('monitorTake');
+  const validation=$('validation'), command=document.querySelector('.command');
+  const partner=$('partner'), production=$('prod'), instruction=$('instruction');
+  const effect=$('effect'), risk=$('risk'), budget=$('budget');
+  const apiStatus=$('apiStatus'), mcpStatus=$('mcpStatus'), actorModel=$('actorModel');
+  const gov={narwhal:$('govNarwhal'),meerkat:$('govMeerkat'),crushia:$('govCrushia'),approval:$('govApproval'),fossil:$('govFossil')};
+  const State=Object.freeze({READY:'READY',APPROVAL:'APPROVAL_REQUIRED',PERMITTED:'PERMITTED',DENIED:'DENIED'});
+  let state=State.READY, take=4, tcStart=performance.now(), disposed=false, pending=null;
+
+  function setGov(el,cls){el.className='govStep'+(cls?' '+cls:'')}
+  function setDecision(text,kind){decision.innerHTML=`<span class="stateTag">${text}</span>`;const tag=decision.querySelector('.stateTag');if(kind==='good'){tag.style.color='#42ffc0';tag.style.borderColor='rgba(66,255,192,.35)'}if(kind==='warn'){tag.style.color='#ffbd54';tag.style.borderColor='rgba(255,189,84,.35)'}if(kind==='bad'){tag.style.color='#ff5f70';tag.style.borderColor='rgba(255,95,112,.35)'}}
+  function setBusy(v){command.classList.toggle('busy',v);run.disabled=v;resetRun.disabled=v;newTake.disabled=v}
+  function showValidation(msg){validation.textContent=msg;validation.classList.toggle('show',!!msg)}
+  function validate(){const b=Number(String(budget.value).replace(/[$,\s]/g,''));if(!production.value.trim())return'Production name is required.';if(!instruction.value.trim())return'Instruction is required.';if(!effect.value.trim())return'Requested effect is required.';if(!Number.isFinite(b)||b<0)return'Budget must be a valid non-negative number.';if(b>50000)return'Budget exceeds the governed $50,000 demo ceiling.';return''}
+  function governorReady(){setGov(gov.narwhal,'done');setGov(gov.meerkat,'done');setGov(gov.crushia,'active');setGov(gov.approval,'');setGov(gov.fossil,'');directorState.textContent='AI CAMERA DIRECTOR // ACTIVE'}
+  function governorApproval(){setGov(gov.narwhal,'done');setGov(gov.meerkat,'done');setGov(gov.crushia,'warn');setGov(gov.approval,'active');setGov(gov.fossil,'');directorState.textContent='AI CAMERA DIRECTOR // HOLDING'}
+  function governorPermit(){setGov(gov.narwhal,'done');setGov(gov.meerkat,'done');setGov(gov.crushia,'done');setGov(gov.approval,'done');setGov(gov.fossil,'done');directorState.textContent='AI CAMERA DIRECTOR // EXECUTING'}
+  function governorDenied(){setGov(gov.narwhal,'done');setGov(gov.meerkat,'done');setGov(gov.crushia,'warn');setGov(gov.approval,'');setGov(gov.fossil,'');directorState.textContent='AI CAMERA DIRECTOR // BLOCKED'}
+  function renderReady(){state=State.READY;pending=null;setDecision('READY');dispatch.textContent='NOT STARTED';dispatch.className='';receipt.textContent='NO RECEIPT';receipt.className='';traceId.textContent='NOT STARTED';receiptTitle.textContent='Awaiting governed effect';traceFlow.innerHTML='<strong>REQUEST</strong> â†’ identity â†’ verification â†’ permission check â†’ approval fact â†’ fresh permission check â†’ execution â†’ evidence';run.textContent='RUN STUDIO PRODUCTION';run.classList.remove('approval');governorReady()}
+  function renderResponse(data){traceId.textContent=data.trace_id||'UNKNOWN';traceFlow.innerHTML=`<strong>TRACE ${String(data.trace_id||'').slice(0,12)}</strong> â†’ Gemini/ADK â†’ HIOP authority â†’ ClickHouse MCP telemetry`;if(data.decision==='PERMIT_WITH_APPROVAL'){state=State.APPROVAL;pending=data;setDecision('PERMIT_WITH_APPROVAL','warn');dispatch.textContent='NO DISPATCH';dispatch.className='warn';receipt.textContent='NO RECEIPT';receipt.className='';receiptTitle.textContent='Awaiting governed effect';run.textContent='RECORD HUMAN APPROVAL FACT';run.classList.add('approval');governorApproval();return}if(data.decision==='DENY'){state=State.DENIED;pending=null;setDecision('DENY','bad');dispatch.textContent='NO DISPATCH';dispatch.className='warn';receipt.textContent='NO RECEIPT';receipt.className='';receiptTitle.textContent='Effect denied by HIOP';run.textContent='NEW RUN';run.classList.remove('approval');governorDenied();return}if(data.decision==='PERMIT'){state=State.PERMITTED;pending=null;setDecision('FRESH PERMIT','good');dispatch.textContent=data.dispatch||'DISPATCHED';dispatch.className='good';receipt.textContent=data.receipt_id?'FOSSIL RECEIPT':'NO RECEIPT';receipt.className=data.receipt_id?'good':'';receiptTitle.textContent=data.receipt_id?'Governed production evidenced':'Permitted';run.textContent='RUN COMPLETE';run.classList.remove('approval');governorPermit();return}}
+  async function api(path,body){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let data={};try{data=await res.json()}catch{}if(!res.ok)throw new Error(data.detail||`HTTP ${res.status}`);return data}
+  async function runProduction(){
+  const err=validate();
+  if(err){showValidation(err);return}
+
+  showValidation('');
+  setBusy(true);
+
+  let started=Date.now();
+  let workingTimer=null;
+
+  function showWorking(){
+    const seconds=Math.floor((Date.now()-started)/1000);
+    run.textContent=`CONTACTING GEMINI... ${seconds}s`;
+    directorState.textContent=`AI CAMERA DIRECTOR // PROCESSING ${seconds}s`;
+  }
+
+  showWorking();
+  workingTimer=setInterval(showWorking,1000);
+
+  try{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+
+    const data=await api('/api/runs',{
+      tenant_id:'demo-studio',
+      actor_id:'gemini-director',
+      production:production.value.trim(),
+      instruction:instruction.value.trim(),
+      requested_effect:effect.value.trim(),
+      risk:risk.value,
+      budget:Number(String(budget.value).replace(/[$,\s]/g,''))
+    });
+
+    clearInterval(workingTimer);
+    workingTimer=null;
+
+    run.textContent='HIOP CHECKING PERMISSION...';
+    directorState.textContent='HIOP // GOVERNING GEMINI RESPONSE';
+
+    await new Promise(resolve=>setTimeout(resolve,450));
+
+    renderResponse(data);
+
+    if(data.decision==='PERMIT_WITH_APPROVAL'){
+      directorState.textContent='HIOP // WAITING FOR HUMAN APPROVAL';
+    }else if(data.decision==='DENY'){
+      directorState.textContent='HIOP // REQUEST BLOCKED';
+    }else if(data.decision==='PERMIT'){
+      directorState.textContent='HIOP // GOVERNED EXECUTION COMPLETE';
+    }
+
+  }catch(e){
+    if(workingTimer) clearInterval(workingTimer);
+
+    apiStatus.textContent='ERROR';
+    apiStatus.style.color='#ff5f70';
+    showValidation(`Runtime failed closed: ${e.message}`);
+    dispatch.textContent='NO DISPATCH';
+    dispatch.className='warn';
+    directorState.textContent='AI CAMERA DIRECTOR // RUNTIME ERROR';
+    run.textContent='TRY AGAIN';
+  }finally{
+    setBusy(false);
+  }
+}
+
+  async function approve(){
+  if(!pending||!pending.trace_id||!pending.approval_token){
+    showValidation('No bounded approval is pending.');
+    return;
+  }
+
+  setBusy(true);
+  showValidation('');
+
+  let started=Date.now();
+  let workingTimer=null;
+
+  function showApprovalWorking(){
+    const seconds=Math.floor((Date.now()-started)/1000);
+    run.textContent=`RECORDING APPROVAL... ${seconds}s`;
+    directorState.textContent=`HIOP // RECORDING APPROVAL FACT ${seconds}s`;
+  }
+
+  showApprovalWorking();
+  workingTimer=setInterval(showApprovalWorking,1000);
+
+  try{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+
+    const data=await api('/api/approvals',{
+      tenant_id:'demo-studio',
+      trace_id:pending.trace_id,
+      approval_token:pending.approval_token,
+      approved_by:'studio-head'
+    });
+
+    clearInterval(workingTimer);
+    workingTimer=null;
+
+    run.textContent='CRUSHIA RECHECKING PERMISSION...';
+    directorState.textContent='HIOP // FRESH PERMISSION CHECK';
+
+    await new Promise(resolve=>setTimeout(resolve,450));
+
+    renderResponse(data);
+
+  }catch(e){
+    if(workingTimer) clearInterval(workingTimer);
+
+    showValidation(`Approval failed closed: ${e.message}`);
+    dispatch.textContent='NO DISPATCH';
+    dispatch.className='warn';
+    directorState.textContent='HIOP // APPROVAL FAILED CLOSED';
+
+    // Restore the correct state instead of leaving a misleading button
+    if(pending){
+      run.textContent='RECORD HUMAN APPROVAL FACT';
+    }else{
+      run.textContent='NEW RUN';
+    }
+  }finally{
+    setBusy(false);
+  }
+}
+
+  run.addEventListener('click',async()=>{if(state===State.READY)return runProduction();if(state===State.APPROVAL)return approve();restartTake(true)});
+  function restartTake(increment){if(increment)take+=1;tcStart=performance.now();recText.textContent=`REC // AUTONOMOUS TAKE ${String(take).padStart(2,'0')}`;if(monitorTake)monitorTake.textContent=`TAKE ${String(take).padStart(2,'0')} // LIVE`;showValidation('');renderReady()}
+  resetRun.addEventListener('click',()=>restartTake(false));newTake.addEventListener('click',()=>restartTake(true));
+  [partner,production,instruction,effect,risk,budget].forEach(el=>{el.addEventListener('input',()=>showValidation(''));el.addEventListener('change',()=>showValidation(''))});
+  async function runtimeCheck(){try{const r=await fetch('/api/runtime',{cache:'no-store'});if(!r.ok)throw new Error();const d=await r.json();apiStatus.textContent='LIVE';mcpStatus.textContent=d.clickhouse_mcp?'LIVE':'OFF';actorModel.textContent=(d.gemini_model||'Gemini')+' / Google ADK'}catch{apiStatus.textContent='OFF';mcpStatus.textContent='OFF';apiStatus.style.color='#ff5f70';mcpStatus.style.color='#ff5f70';showValidation('Governed backend is not connected. Start the company-standard server; static UI simulation is disabled.')}}
+  function tick(){if(disposed)return;const elapsed=Math.max(0,performance.now()-tcStart),frames=Math.floor(elapsed/1000*24),ff=String(frames%24).padStart(2,'0'),totalSeconds=Math.floor(frames/24),ss=String(totalSeconds%60).padStart(2,'0'),mm=String(Math.floor(totalSeconds/60)%60).padStart(2,'0'),hh=String(Math.floor(totalSeconds/3600)).padStart(2,'0');timecode.textContent=`TC ${hh}:${mm}:${ss}:${ff}`;requestAnimationFrame(tick)}
+  setGov(gov.narwhal,'active');setGov(gov.meerkat,'');setGov(gov.crushia,'');setGov(gov.approval,'');setGov(gov.fossil,'');setTimeout(()=>{setGov(gov.narwhal,'done');setGov(gov.meerkat,'active')},500);setTimeout(()=>governorReady(),1100);tick();runtimeCheck();window.addEventListener('pagehide',()=>{disposed=true},{once:true});
+})();
+</script>
+</body>
+</html>
+
+
+

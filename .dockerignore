@@ -1,0 +1,15 @@
+.venv
+.env
+.env.*
+.git
+.gitignore
+runtime
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+index.before-*
+index.FROZEN-BASELINE-*.html
+index-check.js
+docs/evidence
+*.zip

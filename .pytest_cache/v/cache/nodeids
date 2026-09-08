@@ -1,0 +1,10 @@
+[
+  "backend/tests/test_authority.py::test_approval_token_is_bound_to_tenant_trace_and_effect",
+  "backend/tests/test_authority.py::test_budget_ceiling_denies_even_with_approval",
+  "backend/tests/test_authority.py::test_high_risk_requires_approval_and_never_dispatches_directly",
+  "backend/tests/test_authority.py::test_human_approval_requires_fresh_decision_then_permit",
+  "backend/tests/test_ibm_quantum.py::test_ibm_disabled_does_not_execute",
+  "backend/tests/test_ibm_quantum.py::test_ibm_simulator_runs_after_enable_without_calling_ibm",
+  "backend/tests/test_store.py::test_cross_tenant_lookup_fails_closed",
+  "backend/tests/test_store.py::test_duplicate_dispatch_blocked"
+]
