@@ -41,8 +41,10 @@ class ClickHouseMCP:
 
         text = None
         try:
-            async with stdio_client(self._server_params()) as (read, write):
-                async with ClientSession(read, write) as session:
+            async with (
+                stdio_client(self._server_params()) as (read, write),
+                ClientSession(read, write) as session,
+            ):
                     await session.initialize()
                     tools = await session.list_tools()
                     names = {t.name for t in tools.tools}
