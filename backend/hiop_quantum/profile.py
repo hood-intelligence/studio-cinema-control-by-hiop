@@ -737,10 +737,11 @@ def authorize_quantum_effect(
             d = _decision(st, "DENY", code, request, canon, {"message": "backend not allowlisted"})
             return finish(d, _no_exec(code))
 
-    if canon in {"quantum.workload.submit", "quantum.session.open", "quantum.batch.submit"}:
-        if mode not in ENVELOPE["modes"]:
-            d = _decision(st, "DENY", "unknown_mode", request, canon, {"message": "workload mode not permitted"})
-            return finish(d, _no_exec("unknown_mode"))
+    workload_effect = canon in {"quantum.workload.submit", "quantum.session.open", "quantum.batch.submit"}
+    if workload_effect and mode not in ENVELOPE["modes"]:
+        d = _decision(st, "DENY", "unknown_mode", request, canon, {"message": "workload mode not permitted"})
+        return finish(d, _no_exec("unknown_mode"))
+    if workload_effect:
         for field in ("shots", "execution_seconds", "session_ttl", "batch_jobs"):
             _, err = _strict_positive_int(request, field)
             if err:
