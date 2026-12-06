@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .models import PHYSICAL_NEVER, PRODUCTION_CERTIFIED
+from .models import PHYSICAL_NEVER
 
 PRODUCTION_CERTIFIED = False
 
