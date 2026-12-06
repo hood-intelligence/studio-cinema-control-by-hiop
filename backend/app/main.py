@@ -8,11 +8,12 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .auth import ROLE_APPROVER, ROLE_OPERATOR, TOKEN_HEADER, Principal, authenticate, enforce_tenant, require_role
 from .authority import AuthorityEngine, effect_key, issue_approval_token, verify_approval_token
 from .clickhouse_mcp import ClickHouseMCP
 from .gemini_agent import run_director
@@ -75,7 +76,7 @@ app.add_middleware(
     allow_origins=[o.strip() for o in os.getenv("HIOP_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080").split(",") if o.strip()],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", TOKEN_HEADER],
 )
 
 
@@ -102,7 +103,10 @@ async def runtime_status():
 
 
 @app.post("/api/runs", response_model=RunResponse)
-async def create_run(req: ProductionRequest):
+async def create_run(req: ProductionRequest, principal: Principal = Depends(require_role(ROLE_OPERATOR))):
+    # Authorization precedes any Gemini, store, telemetry or dispatch work.
+    enforce_tenant(principal, req.tenant_id)
+    req.actor_id = principal.subject  # actor identity is derived from the credential, not caller input
     trace_id = uuid.uuid4().hex
     key = effect_key(req)
     try:
@@ -175,7 +179,9 @@ async def _dispatch(req: ProductionRequest, trace_id: str, key: str) -> tuple[st
 
 
 @app.post("/api/approvals", response_model=RunResponse)
-async def approve(req: ApprovalRequest):
+async def approve(req: ApprovalRequest, principal: Principal = Depends(require_role(ROLE_APPROVER))):
+    enforce_tenant(principal, req.tenant_id)
+    req.approved_by = principal.subject  # approver identity is derived from the credential
     row = store.get(req.trace_id, req.tenant_id)
     if not row:
         raise HTTPException(status_code=404, detail="Run not found for tenant.")
@@ -218,7 +224,13 @@ async def approve(req: ApprovalRequest):
 
 
 @app.get("/api/telemetry")
-async def recent_telemetry(tenant_id: str = Query("demo-studio", min_length=1), limit: int = Query(20, ge=1, le=100)):
+async def recent_telemetry(
+    tenant_id: str | None = Query(None, min_length=1),
+    limit: int = Query(20, ge=1, le=100),
+    principal: Principal = Depends(authenticate),
+):
+    tenant_id = tenant_id or principal.tenant_id
+    enforce_tenant(principal, tenant_id)
     try:
         raw = await telemetry.recent(tenant_id, limit)
         return JSONResponse({"provider": "mcp-clickhouse", "raw": raw})
