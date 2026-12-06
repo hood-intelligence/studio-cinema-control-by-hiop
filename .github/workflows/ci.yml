@@ -2,6 +2,8 @@ name: ci
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -10,7 +12,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -e '.[dev]'
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e '.[dev]' pip-audit
+      - run: pip-audit -r requirements.txt
       - run: pytest -q
       - run: ruff check backend
       - run: python -m compileall -q backend
