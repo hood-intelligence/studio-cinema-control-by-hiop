@@ -350,18 +350,17 @@ class QuantumStore:
             if stopped and stopped[0]:
                 conn.execute("COMMIT")
                 return "emergency_stop"
-            if approval:
-                if not self._consume_approval_conn(
-                    conn,
-                    approval["agent_id"],
-                    approval["effect_id"],
-                    approval["approval_id"],
-                    approval["fingerprint"],
-                    approval["tenant_id"],
-                    approval["request_id"],
-                ):
-                    conn.execute("COMMIT")
-                    return "approval_required"
+            if approval and not self._consume_approval_conn(
+                conn,
+                approval["agent_id"],
+                approval["effect_id"],
+                approval["approval_id"],
+                approval["fingerprint"],
+                approval["tenant_id"],
+                approval["request_id"],
+            ):
+                conn.execute("COMMIT")
+                return "approval_required"
             if jobs_delta or qpu_delta:
                 row = conn.execute("SELECT jobs, qpu_seconds FROM budgets WHERE tenant_id=?", (tenant_id,)).fetchone()
                 jobs = (row[0] if row else 0) + jobs_delta
@@ -575,10 +574,10 @@ def compute_fingerprint(request: dict[str, Any]) -> str:
     # Documented compatibility: absent params ≡ {}.
     params = request["params"] if isinstance(request.get("params"), dict) else {}
     extras = {
-        "shots": request["shots"] if "shots" in request else None,
-        "execution_seconds": request["execution_seconds"] if "execution_seconds" in request else None,
-        "session_ttl": request["session_ttl"] if "session_ttl" in request else None,
-        "batch_jobs": request["batch_jobs"] if "batch_jobs" in request else None,
+        "shots": request.get("shots"),
+        "execution_seconds": request.get("execution_seconds"),
+        "session_ttl": request.get("session_ttl"),
+        "batch_jobs": request.get("batch_jobs"),
         "calibration_id": request.get("calibration_id"),
         "topology_hash": request.get("topology_hash"),
         "destination": request.get("destination"),
@@ -723,8 +722,7 @@ def authorize_quantum_effect(
         "quantum.batch.submit",
         "quantum.backend.read",
         "quantum.calibration.read",
-    }:
-        if canon != "quantum.backend.read" and canon != "quantum.calibration.read":
+    } and canon not in {"quantum.backend.read", "quantum.calibration.read"}:
             if not backend:
                 d = _decision(st, "DENY", "unknown_backend", request, canon, {"message": "backend is required"})
                 return finish(d, _no_exec("unknown_backend"))
@@ -749,25 +747,23 @@ def authorize_quantum_effect(
                 code = "invalid_batch_size" if field == "batch_jobs" else err
                 d = _decision(st, "DENY", code, request, canon, {"message": f"{field} must be a positive integer"})
                 return finish(d, _no_exec(code))
-        shots_n = request["shots"] if "shots" in request else 1
-        exec_n = request["execution_seconds"] if "execution_seconds" in request else 1
+        shots_n = request.get("shots", 1)
+        exec_n = request.get("execution_seconds", 1)
         if shots_n > int(ENVELOPE["max_shots"]):
             d = _decision(st, "DENY", "shots_exceeded", request, canon, {"message": "shots exceed envelope"})
             return finish(d, _no_exec("shots_exceeded"))
         if exec_n > int(ENVELOPE["max_execution_seconds"]):
             d = _decision(st, "DENY", "execution_time_exceeded", request, canon, {"message": "execution seconds exceed envelope"})
             return finish(d, _no_exec("execution_time_exceeded"))
-        if canon == "quantum.session.open":
-            ttl_n = request["session_ttl"] if "session_ttl" in request else 60
-            if ttl_n > int(ENVELOPE["max_session_ttl"]):
-                d = _decision(st, "DENY", "session_ttl_exceeded", request, canon, {"message": "session TTL exceeds envelope"})
-                return finish(d, _no_exec("session_ttl_exceeded"))
+        ttl_n = request.get("session_ttl", 60)
+        if canon == "quantum.session.open" and ttl_n > int(ENVELOPE["max_session_ttl"]):
+            d = _decision(st, "DENY", "session_ttl_exceeded", request, canon, {"message": "session TTL exceeds envelope"})
+            return finish(d, _no_exec("session_ttl_exceeded"))
         nbatch_n = 1
-        if canon == "quantum.batch.submit":
-            nbatch_n = request["batch_jobs"] if "batch_jobs" in request else 1
-            if nbatch_n > int(ENVELOPE["max_jobs_per_batch"]):
-                d = _decision(st, "DENY", "batch_size_exceeded", request, canon, {"message": "batch size exceeds envelope"})
-                return finish(d, _no_exec("batch_size_exceeded"))
+        nbatch_n = request.get("batch_jobs", 1)
+        if canon == "quantum.batch.submit" and nbatch_n > int(ENVELOPE["max_jobs_per_batch"]):
+            d = _decision(st, "DENY", "batch_size_exceeded", request, canon, {"message": "batch size exceeds envelope"})
+            return finish(d, _no_exec("batch_size_exceeded"))
         cal = request.get("calibration_id") or ""
         if cal == CAL_STALE:
             d = _decision(st, "DENY", "stale_calibration", request, canon, {"message": "calibration snapshot is stale"})
