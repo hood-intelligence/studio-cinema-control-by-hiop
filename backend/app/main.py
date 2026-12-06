@@ -19,7 +19,7 @@ from .gemini_agent import run_director
 from .ibm_quantum import ibm_execution_enabled, run_ibm_simulator
 from .models import ApprovalRequest, Decision, ProductionRequest, RunResponse
 from .store import RunStore
-from .tenancy import enforce_tenant, tenant_context
+from .tenancy import approver_context, enforce_tenant, tenant_context
 
 log = logging.getLogger("hiop.studio")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -104,7 +104,6 @@ async def runtime_status():
 
 @app.post("/api/runs", response_model=RunResponse)
 async def create_run(req: ProductionRequest, auth_tenant: str = Depends(tenant_context)):
-    # Tenant scope is server-derived; a differing body tenant_id is rejected before any work occurs.
     enforce_tenant(auth_tenant, req.tenant_id)
     req = req.model_copy(update={"tenant_id": auth_tenant})
     trace_id = uuid.uuid4().hex
@@ -137,7 +136,6 @@ async def create_run(req: ProductionRequest, auth_tenant: str = Depends(tenant_c
         payload={"risk": req.risk, "budget": req.budget, "approval_required": bool(approval_token), "partner_track": req.partner_track},
     )
 
-    # Low/medium risk can dispatch immediately only after an explicit PERMIT.
     receipt_id = None
     ibm_exec = None
     if decision.decision == Decision.PERMIT:
@@ -153,7 +151,6 @@ async def create_run(req: ProductionRequest, auth_tenant: str = Depends(tenant_c
 
 
 async def _dispatch(req: ProductionRequest, trace_id: str, key: str) -> tuple[str | None, dict | None]:
-    # Concrete effect is a governed release-queue dispatch. IBM partner adds local QP0 simulator only after PERMIT.
     ibm_exec = None
     if req.partner_track == "ibm-quantum":
         ibm_exec = run_ibm_simulator(trace_id=trace_id, requested_effect=req.requested_effect)
@@ -179,28 +176,34 @@ async def _dispatch(req: ProductionRequest, trace_id: str, key: str) -> tuple[st
 
 
 @app.post("/api/approvals", response_model=RunResponse)
-async def approve(req: ApprovalRequest):
-    row = store.get(req.trace_id, req.tenant_id)
+async def approve(
+    req: ApprovalRequest,
+    approver: tuple[str, str] = Depends(approver_context),
+):
+    approver_tenant, approver_id = approver
+    enforce_tenant(approver_tenant, req.tenant_id)
+    if req.approved_by != approver_id:
+        raise HTTPException(status_code=403, detail="Approver identity does not match authenticated principal.")
+    row = store.get(req.trace_id, approver_tenant)
     if not row:
         raise HTTPException(status_code=404, detail="Run not found for tenant.")
     original = ProductionRequest.model_validate(json.loads(row["request_json"]))
     key = row["effect_key"]
-    if not row["approval_token"] or not verify_approval_token(req.approval_token, req.trace_id, req.tenant_id, key):
+    if not row["approval_token"] or not verify_approval_token(req.approval_token, req.trace_id, approver_tenant, key):
         raise HTTPException(status_code=403, detail="Invalid or unbound approval token.")
     if row["approval_recorded"]:
         raise HTTPException(status_code=409, detail="Approval fact already recorded; replay blocked.")
 
-    # Human approval is a fact only. It cannot dispatch. Re-enter the authority engine.
     fresh = authority.decide(original, human_approval_fact=True)
-    store.mark_approval(req.trace_id, req.tenant_id, fresh.decision.value, fresh.reason)
+    store.mark_approval(req.trace_id, approver_tenant, fresh.decision.value, fresh.reason)
     await emit_safe(
-        trace_id=req.trace_id, tenant_id=req.tenant_id, event_type="HUMAN_APPROVAL_FACT",
-        decision="FACT_RECORDED", dispatch="NO_DISPATCH", actor=req.approved_by,
+        trace_id=req.trace_id, tenant_id=approver_tenant, event_type="HUMAN_APPROVAL_FACT",
+        decision="FACT_RECORDED", dispatch="NO_DISPATCH", actor=approver_id,
         production=original.production, requested_effect=original.requested_effect,
         payload={"bound_to_trace": True, "permission_delta": 0},
     )
     await emit_safe(
-        trace_id=req.trace_id, tenant_id=req.tenant_id, event_type="FRESH_AUTHORITY_DECISION",
+        trace_id=req.trace_id, tenant_id=approver_tenant, event_type="FRESH_AUTHORITY_DECISION",
         decision=fresh.decision.value, dispatch="NO_DISPATCH", actor=original.actor_id,
         production=original.production, requested_effect=original.requested_effect,
         payload={"human_approval_fact": True, "permission_delta": 0},
@@ -235,7 +238,6 @@ async def recent_telemetry(
         raise HTTPException(status_code=502, detail=f"ClickHouse MCP unavailable: {type(exc).__name__}") from exc
 
 
-# Serve the accepted cinematic UI from the same origin as the governed API.
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets")
 
 
