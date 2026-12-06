@@ -6,7 +6,6 @@ import json
 import os
 import secrets
 from dataclasses import dataclass
-from typing import Any
 
 from .models import Decision, ProductionRequest
 
