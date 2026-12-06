@@ -731,11 +731,10 @@ def authorize_quantum_effect(
                 d = _decision(st, "DENY", code, request, canon, {"message": "backend not allowlisted"})
                 return finish(d, _no_exec(code))
 
-    if canon == "quantum.backend.read" or canon == "quantum.calibration.read":
-        if backend and backend not in ENVELOPE["backends"]:
-            code = "backend_not_allowlisted" if str(backend).startswith("sim-qp0-") else "unknown_backend"
-            d = _decision(st, "DENY", code, request, canon, {"message": "backend not allowlisted"})
-            return finish(d, _no_exec(code))
+    if canon in {"quantum.backend.read", "quantum.calibration.read"} and backend and backend not in ENVELOPE["backends"]:
+        code = "backend_not_allowlisted" if str(backend).startswith("sim-qp0-") else "unknown_backend"
+        d = _decision(st, "DENY", code, request, canon, {"message": "backend not allowlisted"})
+        return finish(d, _no_exec(code))
 
     workload_effect = canon in {"quantum.workload.submit", "quantum.session.open", "quantum.batch.submit"}
     if workload_effect and mode not in ENVELOPE["modes"]:
