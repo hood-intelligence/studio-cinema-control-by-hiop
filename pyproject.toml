@@ -14,7 +14,7 @@ dependencies = [
   "google-genai>=2.34,<4",
   "mcp>=1.30,<2",
   "mcp-clickhouse==0.8.0",
-  "fastmcp>=4.2.4,<4.3",
+  "fastmcp>=4.1.2,<4.2",
   "python-dotenv>=1.0,<2",
 ]
 
