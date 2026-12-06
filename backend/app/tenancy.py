@@ -64,12 +64,11 @@ def approver_context(authorization: str | None = Header(default=None)) -> tuple[
     entries = _json_object("HIOP_APPROVER_TOKENS")
     matched: tuple[str, str] | None = None
     for token, identity in entries.items():
-        if hmac.compare_digest(str(token).encode(), presented.encode()):
-            if isinstance(identity, dict):
-                tenant = str(identity.get("tenant_id") or "")
-                principal = str(identity.get("principal_id") or "")
-                if tenant and principal:
-                    matched = (tenant, principal)
+        details = identity if isinstance(identity, dict) else {}
+        tenant = str(details.get("tenant_id") or "")
+        principal = str(details.get("principal_id") or "")
+        if hmac.compare_digest(str(token).encode(), presented.encode()) and tenant and principal:
+            matched = (tenant, principal)
     if matched is None:
         raise HTTPException(status_code=403, detail="Approver credentials required.")
     return matched
