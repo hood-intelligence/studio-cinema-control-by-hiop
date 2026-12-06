@@ -8,7 +8,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -19,6 +19,7 @@ from .gemini_agent import run_director
 from .ibm_quantum import ibm_execution_enabled, run_ibm_simulator
 from .models import ApprovalRequest, Decision, ProductionRequest, RunResponse
 from .store import RunStore
+from .tenancy import enforce_tenant, tenant_context
 
 log = logging.getLogger("hiop.studio")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -75,7 +76,7 @@ app.add_middleware(
     allow_origins=[o.strip() for o in os.getenv("HIOP_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080").split(",") if o.strip()],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
@@ -102,7 +103,10 @@ async def runtime_status():
 
 
 @app.post("/api/runs", response_model=RunResponse)
-async def create_run(req: ProductionRequest):
+async def create_run(req: ProductionRequest, auth_tenant: str = Depends(tenant_context)):
+    # Tenant scope is server-derived; a differing body tenant_id is rejected before any work occurs.
+    enforce_tenant(auth_tenant, req.tenant_id)
+    req = req.model_copy(update={"tenant_id": auth_tenant})
     trace_id = uuid.uuid4().hex
     key = effect_key(req)
     try:
@@ -218,9 +222,14 @@ async def approve(req: ApprovalRequest):
 
 
 @app.get("/api/telemetry")
-async def recent_telemetry(tenant_id: str = Query("demo-studio", min_length=1), limit: int = Query(20, ge=1, le=100)):
+async def recent_telemetry(
+    tenant_id: str | None = Query(None, min_length=1, max_length=80),
+    limit: int = Query(20, ge=1, le=100),
+    auth_tenant: str = Depends(tenant_context),
+):
+    scoped_tenant = enforce_tenant(auth_tenant, tenant_id)
     try:
-        raw = await telemetry.recent(tenant_id, limit)
+        raw = await telemetry.recent(scoped_tenant, limit)
         return JSONResponse({"provider": "mcp-clickhouse", "raw": raw})
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"ClickHouse MCP unavailable: {type(exc).__name__}") from exc
