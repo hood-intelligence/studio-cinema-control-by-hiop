@@ -4,7 +4,9 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
+import unicodedata
 from dataclasses import dataclass
 
 from .models import Decision, ProductionRequest
@@ -15,6 +17,41 @@ class AuthorityDecision:
     decision: Decision
     reason: str
     permission_delta: int = 0
+
+
+_WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
+
+# An effect may be treated as non-consequential only when it starts with one of
+# these verbs and contains no consequential term. Everything else fails closed.
+_NON_CONSEQUENTIAL_LEADING_VERBS = frozenset(
+    {"draft", "preview", "review", "storyboard", "outline", "plan", "simulate", "sketch"}
+)
+_CONSEQUENTIAL_TERMS = frozenset(
+    {
+        "publish", "release", "distribute", "distribution", "deploy", "launch", "upload", "send",
+        "broadcast", "stream", "premiere", "export", "submit", "ship", "post", "announce",
+        "delete", "remove", "purchase", "pay", "transfer", "execute", "dispatch", "go", "live",
+        "public", "externally", "external",
+    }
+)
+_RISK_ORDER = {"low": 0, "medium": 1, "high": 2}
+
+
+def effective_risk(request: ProductionRequest) -> str:
+    """Derive risk server-side from the requested effect.
+
+    The caller-declared ``risk`` can only raise the classification, never lower
+    the level that the requested effect itself implies.
+    """
+    declared = request.risk if request.risk in _RISK_ORDER else "high"
+    words = _WORD_RE.findall(unicodedata.normalize("NFKC", request.requested_effect).lower())
+    if (
+        not words
+        or words[0] not in _NON_CONSEQUENTIAL_LEADING_VERBS
+        or any(w in _CONSEQUENTIAL_TERMS for w in words)
+    ):
+        return "high"
+    return declared
 
 
 class AuthorityEngine:
@@ -29,7 +66,7 @@ class AuthorityEngine:
     def decide(self, request: ProductionRequest, *, human_approval_fact: bool = False) -> AuthorityDecision:
         if request.budget > self.MAX_DEMO_BUDGET:
             return AuthorityDecision(Decision.DENY, "Budget exceeds governed demo ceiling.")
-        if request.risk == "high" and not human_approval_fact:
+        if effective_risk(request) == "high" and not human_approval_fact:
             return AuthorityDecision(
                 Decision.PERMIT_WITH_APPROVAL,
                 "High-risk production effect requires a bounded human approval fact and fresh decision.",
