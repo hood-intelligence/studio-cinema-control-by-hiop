@@ -7,7 +7,7 @@ gcloud config set project $env:GOOGLE_CLOUD_PROJECT
 gcloud run deploy $service `
   --source . `
   --region $region `
-  --allow-unauthenticated `
+  --no-allow-unauthenticated `
   --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=TRUE,GOOGLE_CLOUD_PROJECT=$($env:GOOGLE_CLOUD_PROJECT),GOOGLE_CLOUD_LOCATION=$region,GEMINI_MODEL=gemini-2.5-flash,HIOP_CLICKHOUSE_REQUIRED=true,IBM_QUANTUM_EXECUTION_ENABLED=false"
 
-Write-Host "Inject ClickHouse credentials and HIOP_APPROVAL_SECRET with Secret Manager before final judging." -ForegroundColor Yellow
+Write-Host "Inject ClickHouse credentials, HIOP_APPROVAL_SECRET and HIOP_API_TOKENS with Secret Manager before use. Grant roles/run.invoker only to authorized principals." -ForegroundColor Yellow
