@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -8,7 +9,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -75,7 +76,7 @@ app.add_middleware(
     allow_origins=[o.strip() for o in os.getenv("HIOP_ALLOWED_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080").split(",") if o.strip()],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
@@ -217,8 +218,43 @@ async def approve(req: ApprovalRequest):
     )
 
 
+def _telemetry_tokens() -> dict[str, str]:
+    # HIOP_TELEMETRY_TOKENS is a JSON object mapping tenant_id -> secret bearer token.
+    raw = os.getenv("HIOP_TELEMETRY_TOKENS", "")
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        log.error("HIOP_TELEMETRY_TOKENS is not valid JSON; telemetry access is denied.")
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): str(v) for k, v in data.items() if k and v}
+
+
+def require_telemetry_access(
+    request: Request,
+    tenant_id: str = Query("demo-studio", min_length=1),
+) -> str:
+    """Authorize telemetry reads: the caller must present the secret bearer token provisioned for the tenant."""
+    header = request.headers.get("authorization", "")
+    scheme, _, presented = header.partition(" ")
+    presented = presented.strip()
+    expected = _telemetry_tokens().get(tenant_id)
+    # Fail closed when the tenant has no provisioned credential or none was presented.
+    if scheme.lower() != "bearer" or not presented or not expected:
+        raise HTTPException(status_code=401, detail="Authentication required.", headers={"WWW-Authenticate": "Bearer"})
+    if not hmac.compare_digest(presented.encode(), expected.encode()):
+        raise HTTPException(status_code=403, detail="Not authorized for this tenant.")
+    return tenant_id
+
+
 @app.get("/api/telemetry")
-async def recent_telemetry(tenant_id: str = Query("demo-studio", min_length=1), limit: int = Query(20, ge=1, le=100)):
+async def recent_telemetry(
+    tenant_id: str = Depends(require_telemetry_access),
+    limit: int = Query(20, ge=1, le=100),
+):
     try:
         raw = await telemetry.recent(tenant_id, limit)
         return JSONResponse({"provider": "mcp-clickhouse", "raw": raw})
